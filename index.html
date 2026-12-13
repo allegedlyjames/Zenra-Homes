@@ -120,6 +120,26 @@
   .dlg-actions { display: flex; gap: 10px; margin-top: 16px; }
   .dlg-actions button { flex: 1; }
 
+  /* ---------- Clearance themes ---------- */
+  body.lvl-secret { --accent: #c2473a; --accent-soft: rgba(194,71,58,.16); }
+  body.lvl-topsecret { --accent: #c9a24a; --accent-soft: rgba(201,162,74,.16); }
+  body.lvl-topsecret .wordmark { color: #c9a24a; letter-spacing: .06em; }
+  body.lvl-topsecret .orb.on { box-shadow: 0 0 70px -18px rgba(201,162,74,.5); }
+  body.lvl-topsecret .orb::after {
+    content: "TOP SECRET"; position: absolute; bottom: 26px; font-size: 10px;
+    letter-spacing: .3em; color: #c9a24a; opacity: .8;
+  }
+  body.lockdown .state { color: var(--danger); }
+  body.lockdown .orb { box-shadow: inset 0 0 0 1px var(--danger); }
+  .stats { display: flex; gap: 10px; margin-bottom: 14px; }
+  .stat { flex: 1; background: var(--panel); border-radius: 14px; padding: 14px; }
+  .stat b { display: block; font-family: var(--serif); font-weight: 400; font-size: 24px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .lock-row { display: flex; gap: 10px; margin-top: 10px; }
+  .lock-row button { flex: 1; }
+  .btn-lockdown { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+  .btn-lockdown.on { background: var(--danger); color: #fff; }
+
   @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
 </style>
 </head>
@@ -158,7 +178,10 @@
   <footer>
     <div class="notice" id="notice" hidden></div>
     <button class="btn-primary" id="enable-btn">Enable NFC</button>
-    <button class="btn-quiet" id="quick-reg" disabled>Add a pass</button>
+    <div class="lock-row">
+      <button class="btn-quiet" id="quick-reg" disabled>Add a pass</button>
+      <button class="btn-lockdown" id="lockdown-btn">Lockdown</button>
+    </div>
   </footer>
 </section>
 
@@ -175,8 +198,13 @@
 <!-- LOG -->
 <section class="screen" id="tab-log">
   <div class="section-title">Activity</div>
+  <div class="stats">
+    <div class="stat"><b id="stat-unlocks">0</b><span>Unlocks</span></div>
+    <div class="stat"><b id="stat-last">—</b><span>Last entry</span></div>
+  </div>
   <div class="log-list" id="log-list"></div>
   <div class="tools-row">
+    <button class="btn-quiet" id="copy-log">Copy log</button>
     <button class="btn-danger" id="clear-log">Clear activity</button>
   </div>
 </section>
@@ -216,6 +244,15 @@
   </label>
 
   <label class="row">
+    <div>Clearance level<div class="hint">Changes the look only</div></div>
+    <select id="clearance-select">
+      <option value="standard">Standard</option>
+      <option value="secret">Secret</option>
+      <option value="topsecret">Top Secret</option>
+    </select>
+  </label>
+
+  <label class="row">
     <div>Keep screen on while unlocked<div class="hint">Stops the display dimming</div></div>
     <span class="switch"><input type="checkbox" id="wake-toggle"><span class="slider"></span></span>
   </label>
@@ -249,7 +286,7 @@
   let passes = load('zenra.passes', []);     // [{id, name, uid}]
   let log = load('zenra.log', []);           // [{t, text, kind}]
   let prefs = Object.assign({
-    voiceOn: true, soundOn: true, rate: 0.9, voiceName: '', session: 10, wake: false
+    voiceOn: true, soundOn: true, rate: 0.9, voiceName: '', session: 10, wake: false, clearance: 'standard'
   }, load('zenra.prefs', {}));
 
   const persistPrefs = () => save('zenra.prefs', prefs);
@@ -267,6 +304,8 @@
   let audioCtx = null;
   let wakeLock = null;
   let voices = [];
+  let lockdown = false;
+  let bootTimers = [];
   let dialogMode = null;   // {type:'new', uid} or {type:'rename', id}
 
   // ---------- Greeting ----------
@@ -348,6 +387,7 @@
   function renderLog() {
     const list = $('log-list');
     list.innerHTML = '';
+    updateStats();
     if (!log.length) {
       const e = document.createElement('div');
       e.className = 'empty';
@@ -484,7 +524,13 @@
   function render() {
     $('orb').classList.toggle('on', unlocked);
     $('state').textContent = unlocked ? 'UNLOCKED' : 'LOCKED';
-    $('sub').textContent = unlocked ? 'Access granted' : 'Secured';
+    $('sub').textContent = unlocked
+      ? ({ standard: 'Access granted', secret: 'Secret clearance', topsecret: 'Top Secret clearance' })[prefs.clearance] || 'Access granted'
+      : 'Secured';
+    document.body.classList.toggle('lockdown', lockdown);
+    applyClearance();
+    updateLockdownButton();
+    updateStats();
     renderChips();
     renderPasses();
     updateRing();
@@ -497,6 +543,49 @@
     const total = prefs.session * 1000;
     const left = Math.max(0, total - (Date.now() - unlockedAt));
     ring.style.strokeDashoffset = RING_LEN * (1 - left / total);
+  }
+
+  // ---------- Clearance look ----------
+  function applyClearance() {
+    document.body.classList.remove('lvl-secret', 'lvl-topsecret');
+    if (prefs.clearance === 'secret') document.body.classList.add('lvl-secret');
+    if (prefs.clearance === 'topsecret') document.body.classList.add('lvl-topsecret');
+  }
+
+  // Cosmetic verification sequence shown after an unlock. Speech stays immediate.
+  function runBoot(name) {
+    bootTimers.forEach(clearTimeout);
+    bootTimers = [];
+    if (prefs.clearance === 'standard') { setMsg('Welcome home, ' + name); return; }
+    const steps = ['Verifying credentials…', 'Clearance confirmed', 'Welcome home, ' + name];
+    steps.forEach((text, i) => bootTimers.push(setTimeout(() => setMsg(text), i * 550)));
+  }
+
+  // ---------- Lockdown ----------
+  function updateLockdownButton() {
+    const b = $('lockdown-btn');
+    b.textContent = lockdown ? 'Lift lockdown' : 'Lockdown';
+    b.classList.toggle('on', lockdown);
+  }
+
+  function toggleLockdown() {
+    lockdown = !lockdown;
+    if (lockdown) {
+      lock();
+      setMsg('Lockdown active. Passes are not accepted.');
+      logEvent('Lockdown started', 'deny');
+    } else {
+      setMsg('Lockdown lifted. Scan your pass to enter.');
+      logEvent('Lockdown lifted', 'lock');
+    }
+    render();
+  }
+
+  // ---------- Stats ----------
+  function updateStats() {
+    const unlocks = log.filter(l => /^Unlocked by/.test(l.text)).length;
+    $('stat-unlocks').textContent = unlocks;
+    $('stat-last').textContent = log.length ? new Date(log[0].t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '—';
   }
 
   // ---------- Keep screen on ----------
@@ -520,6 +609,8 @@
       speak('Unlocked, Welcome Home.');
       logEvent('Unlocked by ' + pass.name, 'unlock');
       holdWake(true);
+      if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+      runBoot(pass.name);
     } else {
       setMsg('Welcome home, ' + pass.name);
     }
@@ -539,6 +630,8 @@
     speak('Locked, Scan Pass.');
     logEvent('Locked', 'lock');
     holdWake(false);
+    bootTimers.forEach(clearTimeout);
+    bootTimers = [];
     stopTick();
     render();
   }
@@ -581,6 +674,12 @@
   function onTag(serial) {
     const uid = (serial || '').toUpperCase();
     if (!uid) return;
+    if (lockdown) {
+      setMsg('Lockdown active. Passes are not accepted.');
+      tone(false);
+      logEvent('Scan refused during lockdown', 'deny');
+      return;
+    }
 
     if (registering) {
       registering = false;
@@ -637,6 +736,26 @@
   $('quick-reg').onclick = startRegistering;
 
   $('clear-log').onclick = () => { log = []; persistLog(); renderLog(); };
+
+  $('copy-log').onclick = async () => {
+    const text = log.map(l => new Date(l.t).toLocaleString() + '  ' + l.text).join('\n') || 'No activity yet.';
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg('Log copied to clipboard');
+    } catch {
+      setMsg('Copy is not available here');
+    }
+  };
+
+  $('lockdown-btn').onclick = toggleLockdown;
+
+  $('clearance-select').value = prefs.clearance;
+  $('clearance-select').onchange = (e) => {
+    prefs.clearance = e.target.value;
+    persistPrefs();
+    applyClearance();
+    render();
+  };
 
   $('voice-toggle').checked = prefs.voiceOn;
   $('voice-toggle').onchange = (e) => { prefs.voiceOn = e.target.checked; persistPrefs(); };
