@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Zenra Homes</title>
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --panel: #14141a;
+    --panel-2: #1a1a21;
+    --ink: #ecedf1;
+    --muted: #7d7f8a;
+    --line: #24252c;
+    --accent: #4c8dff;
+    --accent-soft: rgba(76,141,255,.14);
+    --danger: #e5484d;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    display: flex;
+    flex-direction: column;
+    padding: max(14px, env(safe-area-inset-top)) 22px max(18px, env(safe-area-inset-bottom));
+    user-select: none;
+    overflow: hidden;
+  }
+  button, select, input[type=range] { font: inherit; color: inherit; }
+  button {
+    border: 0; border-radius: 14px; padding: 15px; width: 100%; cursor: pointer;
+    transition: transform .15s ease, opacity .15s ease, background .3s ease;
+  }
+  button:active { transform: scale(.98); }
+  button:disabled { opacity: .35; cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .btn-primary { background: var(--accent); color: #fff; font-weight: 600; }
+  .btn-quiet { background: var(--panel-2); color: var(--ink); }
+  .btn-danger { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn-small { width: auto; padding: 9px 14px; font-size: 14px; border-radius: 10px; background: var(--panel-2); color: var(--ink); }
+
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 6px; }
+  .wordmark { font-family: var(--serif); font-size: 21px; }
+  .greet { font-family: var(--serif); font-size: 15px; color: var(--muted); margin-top: 2px; }
+  .tabs { display: flex; gap: 4px; background: var(--panel); border-radius: 12px; padding: 4px; }
+  .tabs button { width: auto; padding: 7px 10px; background: transparent; color: var(--muted); font-size: 13px; border-radius: 9px; }
+  .tabs button[aria-selected="true"] { background: var(--panel-2); color: var(--ink); }
+
+  .screen { display: none; flex: 1; flex-direction: column; min-height: 0; padding-top: 10px; }
+  .screen.active { display: flex; }
+
+  /* ---------- Home ---------- */
+  .stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  .dial { position: relative; width: min(72vw, 270px); aspect-ratio: 1; }
+  .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .dial .track { stroke: var(--line); fill: none; stroke-width: 2; }
+  .dial .ring { stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round; transition: stroke .8s ease; }
+  .orb {
+    position: absolute; inset: 14px; border-radius: 50%; background: var(--panel);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: transform .8s cubic-bezier(.2,.9,.3,1.1), box-shadow .8s ease;
+  }
+  .orb.on { transform: scale(1.02); box-shadow: 0 0 70px -18px rgba(76,141,255,.45); }
+  .state { font-family: var(--serif); font-size: 25px; letter-spacing: .2em; color: var(--muted); transition: color .8s ease; }
+  .orb.on .state { color: var(--ink); }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 1.2em; }
+  #msg { color: var(--muted); text-align: center; font-size: 15px; min-height: 1.4em; padding: 0 12px; }
+  .chip-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; min-height: 28px; }
+  .chip { font-size: 13px; padding: 6px 12px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+  .chip.live { background: var(--accent-soft); color: var(--accent); }
+
+  footer { display: flex; flex-direction: column; gap: 10px; }
+  .notice { color: var(--danger); font-size: 13px; text-align: center; }
+
+  /* ---------- Passes & log ---------- */
+  .section-title { font-family: var(--serif); font-size: 26px; margin: 6px 0 14px; }
+  .pass-list, .log-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+  .pass {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--panel); border-radius: 14px; padding: 14px 16px;
+  }
+  .pass .name { font-size: 16px; }
+  .pass .meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .pass .actions { display: flex; gap: 6px; }
+  .pass .actions button { width: auto; padding: 7px 10px; font-size: 13px; background: var(--panel-2); color: var(--muted); border-radius: 9px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 18px 4px; line-height: 1.5; }
+  .log-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .log-item .t { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .log-item .a-unlock { color: var(--accent); }
+  .log-item .a-lock { color: var(--muted); }
+  .log-item .a-deny { color: var(--danger); }
+  .tools-row { display: flex; gap: 10px; margin-top: 14px; }
+  .tools-row button { flex: 1; }
+
+  /* ---------- Settings ---------- */
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+  .row .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .switch { position: relative; width: 50px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .slider { position: absolute; inset: 0; border-radius: 30px; background: #2a2b33; transition: background .25s ease; }
+  .slider::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: transform .25s ease; }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+  select { background: var(--panel-2); border: 0; border-radius: 10px; padding: 9px 10px; max-width: 55%; }
+  input[type=range] { width: 42%; accent-color: var(--accent); }
+  .fine { color: var(--muted); font-size: 12px; text-align: center; line-height: 1.5; margin-top: 14px; }
+
+  /* ---------- Dialog ---------- */
+  dialog { background: var(--panel); color: var(--ink); border: 0; border-radius: 18px; padding: 22px; width: min(88vw, 340px); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { font-family: var(--serif); font-weight: 400; font-size: 22px; margin-bottom: 12px; }
+  dialog input[type=text] { width: 100%; background: var(--panel-2); border: 0; border-radius: 10px; padding: 12px; color: var(--ink); font-size: 16px; }
+  .dlg-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .dlg-actions button { flex: 1; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="wordmark">Zenra Homes</div>
+    <div class="greet" id="greet"></div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="home">Home</button>
+    <button role="tab" aria-selected="false" data-tab="passes">Passes</button>
+    <button role="tab" aria-selected="false" data-tab="log">Log</button>
+    <button role="tab" aria-selected="false" data-tab="settings">Settings</button>
+  </nav>
+</header>
+
+<!-- HOME -->
+<section class="screen active" id="tab-home">
+  <div class="stage">
+    <div class="dial">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="track" cx="50" cy="50" r="48" />
+        <circle class="ring" id="ring" cx="50" cy="50" r="48" stroke-dasharray="301.6" stroke-dashoffset="301.6" />
+      </svg>
+      <div class="orb" id="orb">
+        <div class="state" id="state">LOCKED</div>
+        <div class="sub" id="sub">Secured</div>
+      </div>
+    </div>
+    <div id="msg">Tap Enable NFC to begin</div>
+    <div class="chip-row" id="chips"></div>
+  </div>
+
+  <footer>
+    <div class="notice" id="notice" hidden></div>
+    <button class="btn-primary" id="enable-btn">Enable NFC</button>
+    <button class="btn-quiet" id="quick-reg" disabled>Add a pass</button>
+  </footer>
+</section>
+
+<!-- PASSES -->
+<section class="screen" id="tab-passes">
+  <div class="section-title">Passes</div>
+  <div class="pass-list" id="pass-list"></div>
+  <div class="tools-row">
+    <button class="btn-quiet" id="add-pass" disabled>Add a pass</button>
+  </div>
+  <p class="fine">Up to 4 passes. Name each one, such as “Mine” or “Partner”.</p>
+</section>
+
+<!-- LOG -->
+<section class="screen" id="tab-log">
+  <div class="section-title">Activity</div>
+  <div class="log-list" id="log-list"></div>
+  <div class="tools-row">
+    <button class="btn-danger" id="clear-log">Clear activity</button>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="screen" id="tab-settings">
+  <div class="section-title">Settings</div>
+
+  <label class="row">
+    <div>Voice announcements<div class="hint">Spoken when the door opens or closes</div></div>
+    <span class="switch"><input type="checkbox" id="voice-toggle"><span class="slider"></span></span>
+  </label>
+
+  <label class="row">
+    <div>Voice<div class="hint">A calm male voice works best</div></div>
+    <select id="voice-select"></select>
+  </label>
+
+  <label class="row">
+    <div>Speaking pace<div class="hint" id="rate-label">Relaxed</div></div>
+    <input type="range" id="rate" min="0.7" max="1.1" step="0.05">
+  </label>
+
+  <div class="row">
+    <div>Test voice<div class="hint">Hear the announcement</div></div>
+    <button class="btn-small" id="test-voice">Play</button>
+  </div>
+
+  <label class="row">
+    <div>Sound effects<div class="hint">Soft tones on each action</div></div>
+    <span class="switch"><input type="checkbox" id="sound-toggle"><span class="slider"></span></span>
+  </label>
+
+  <label class="row">
+    <div>Stay unlocked for<div class="hint" id="session-label">10 seconds</div></div>
+    <input type="range" id="session" min="5" max="30" step="5">
+  </label>
+
+  <label class="row">
+    <div>Keep screen on while unlocked<div class="hint">Stops the display dimming</div></div>
+    <span class="switch"><input type="checkbox" id="wake-toggle"><span class="slider"></span></span>
+  </label>
+
+  <div class="tools-row">
+    <button class="btn-danger" id="forget-all">Forget all passes</button>
+  </div>
+  <p class="fine">Works offline. No account. Nothing leaves this phone.</p>
+</section>
+
+<dialog id="name-dialog">
+  <h3>Name this pass</h3>
+  <input type="text" id="pass-name" maxlength="20" placeholder="For example, Mine" autocomplete="off">
+  <div class="dlg-actions">
+    <button class="btn-quiet" id="name-cancel">Cancel</button>
+    <button class="btn-primary" id="name-save">Save</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const MAX_PASSES = 4;
+  const MAX_LOG = 40;
+  const RING_LEN = 301.6;
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Storage ----------
+  const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+  let passes = load('zenra.passes', []);     // [{id, name, uid}]
+  let log = load('zenra.log', []);           // [{t, text, kind}]
+  let prefs = Object.assign({
+    voiceOn: true, soundOn: true, rate: 0.9, voiceName: '', session: 10, wake: false
+  }, load('zenra.prefs', {}));
+
+  const persistPrefs = () => save('zenra.prefs', prefs);
+  const persistPasses = () => save('zenra.passes', passes);
+  const persistLog = () => save('zenra.log', log);
+
+  // ---------- Runtime state ----------
+  let unlocked = false;
+  let registering = false;
+  let scanning = false;
+  let activePass = null;
+  let timer = null;
+  let tickInterval = null;
+  let unlockedAt = 0;
+  let audioCtx = null;
+  let wakeLock = null;
+  let voices = [];
+  let dialogMode = null;   // {type:'new', uid} or {type:'rename', id}
+
+  // ---------- Greeting ----------
+  function greeting() {
+    const h = new Date().getHours();
+    return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  }
+  $('greet').textContent = greeting();
+
+  // ---------- Voice (calm male preference) ----------
+  const MALE_HINT = /(daniel|alex|aaron|fred|arthur|george|oliver|tom|male|david|guy|james|reed|rishi|gordon|ryan)/i;
+  const FEMALE_HINT = /(samantha|karen|victoria|zira|female|tessa|moira|susan|fiona|google us english)/i;
+
+  function loadVoices() {
+    voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const sel = $('voice-select');
+    sel.innerHTML = '';
+    if (!voices.length) {
+      sel.add(new Option('System default', ''));
+      return;
+    }
+    voices.forEach(v => sel.add(new Option(v.name, v.name)));
+    if (!voices.some(v => v.name === prefs.voiceName)) {
+      const preferred = voices.find(v => MALE_HINT.test(v.name) && !FEMALE_HINT.test(v.name)) || voices[0];
+      prefs.voiceName = preferred.name;
+      persistPrefs();
+    }
+    sel.value = prefs.voiceName;
+  }
+
+  if ('speechSynthesis' in window) {
+    loadVoices();
+    speechSynthesis.addEventListener('voiceschanged', loadVoices);
+  }
+
+  function speak(text) {
+    if (!prefs.voiceOn || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voices.find(x => x.name === prefs.voiceName);
+    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'en-US'; }
+    u.rate = prefs.rate;   // slower, unhurried
+    u.pitch = 0.85;        // a little lower and warmer
+    u.volume = 1;
+    speechSynthesis.speak(u);
+  }
+
+  // ---------- Tones ----------
+  function tone(ok) {
+    if (!prefs.soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = audioCtx.currentTime;
+      const notes = ok ? [523, 659] : [330];
+      notes.forEach((f, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        const s = t + i * 0.12;
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(0.14, s + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, s + 0.35);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(s);
+        osc.stop(s + 0.38);
+      });
+    } catch {}
+  }
+
+  // ---------- Activity log ----------
+  function logEvent(text, kind) {
+    log.unshift({ t: Date.now(), text, kind });
+    if (log.length > MAX_LOG) log.length = MAX_LOG;
+    persistLog();
+    renderLog();
+  }
+
+  function renderLog() {
+    const list = $('log-list');
+    list.innerHTML = '';
+    if (!log.length) {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'No activity yet. Each unlock and lock will appear here.';
+      list.appendChild(e);
+      return;
+    }
+    log.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'log-item';
+      const label = document.createElement('span');
+      label.className = 'a-' + item.kind;
+      label.textContent = item.text;
+      const time = document.createElement('span');
+      time.className = 't';
+      time.textContent = new Date(item.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      row.append(label, time);
+      list.appendChild(row);
+    });
+  }
+
+  // ---------- Passes ----------
+  function passByUid(uid) { return passes.find(p => p.uid === uid); }
+
+  function renderPasses() {
+    const list = $('pass-list');
+    list.innerHTML = '';
+    if (!passes.length) {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'No passes yet. Tap “Add a pass”, then hold your card to the back of the phone.';
+      list.appendChild(e);
+    }
+    passes.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'pass';
+      const left = document.createElement('div');
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = p.name;
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = 'Card ending …' + p.uid.slice(-5);
+      left.append(name, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const rename = document.createElement('button');
+      rename.textContent = 'Rename';
+      rename.onclick = () => openNameDialog(p.id);
+      const remove = document.createElement('button');
+      remove.textContent = 'Remove';
+      remove.onclick = () => removePass(p.id);
+      actions.append(rename, remove);
+
+      card.append(left, actions);
+      list.appendChild(card);
+    });
+    const full = passes.length >= MAX_PASSES;
+    $('add-pass').disabled = !scanning || full;
+    $('quick-reg').disabled = !scanning || full;
+    $('add-pass').textContent = full ? 'All 4 passes added' : 'Add a pass';
+  }
+
+  function removePass(id) {
+    const p = passes.find(x => x.id === id);
+    if (!p) return;
+    passes = passes.filter(x => x.id !== id);
+    persistPasses();
+    logEvent('Removed pass “' + p.name + '”', 'lock');
+    render();
+  }
+
+  function openNameDialog(id) {
+    dialogMode = { type: 'rename', id };
+    $('pass-name').value = (passes.find(p => p.id === id) || {}).name || '';
+    $('name-dialog').showModal();
+    $('pass-name').focus();
+  }
+
+  function openNewPassDialog(uid) {
+    dialogMode = { type: 'new', uid };
+    $('pass-name').value = passes.length === 0 ? 'Mine' : 'Pass ' + (passes.length + 1);
+    $('name-dialog').showModal();
+    $('pass-name').select();
+  }
+
+  $('name-cancel').onclick = () => {
+    if (dialogMode && dialogMode.type === 'new') setMsg('Pass not added');
+    dialogMode = null;
+    $('name-dialog').close();
+  };
+
+  $('name-save').onclick = () => {
+    const name = $('pass-name').value.trim() || 'Pass';
+    if (dialogMode && dialogMode.type === 'new') {
+      passes.push({ id: String(Date.now()), name, uid: dialogMode.uid });
+      persistPasses();
+      logEvent('Added pass “' + name + '”', 'unlock');
+      setMsg('Pass added as ' + name);
+      tone(true);
+    } else if (dialogMode) {
+      const p = passes.find(x => x.id === dialogMode.id);
+      if (p) {
+        p.name = name;
+        persistPasses();
+        logEvent('Renamed pass to “' + name + '”', 'lock');
+      }
+    }
+    dialogMode = null;
+    $('name-dialog').close();
+    render();
+  };
+
+  // ---------- Display ----------
+  function setMsg(t) { $('msg').textContent = t; }
+
+  function renderChips() {
+    const box = $('chips');
+    box.innerHTML = '';
+    const c = document.createElement('span');
+    if (unlocked && activePass) {
+      c.className = 'chip live';
+      c.textContent = 'Signed in as ' + activePass.name;
+    } else if (passes.length) {
+      c.className = 'chip';
+      c.textContent = passes.length + (passes.length === 1 ? ' pass' : ' passes') + ' ready';
+    } else {
+      return;
+    }
+    box.appendChild(c);
+  }
+
+  function render() {
+    $('orb').classList.toggle('on', unlocked);
+    $('state').textContent = unlocked ? 'UNLOCKED' : 'LOCKED';
+    $('sub').textContent = unlocked ? 'Access granted' : 'Secured';
+    renderChips();
+    renderPasses();
+    updateRing();
+  }
+
+  // Ring empties as the unlocked session runs out.
+  function updateRing() {
+    const ring = $('ring');
+    if (!unlocked) { ring.style.strokeDashoffset = RING_LEN; return; }
+    const total = prefs.session * 1000;
+    const left = Math.max(0, total - (Date.now() - unlockedAt));
+    ring.style.strokeDashoffset = RING_LEN * (1 - left / total);
+  }
+
+  // ---------- Keep screen on ----------
+  async function holdWake(on) {
+    if (!prefs.wake || !('wakeLock' in navigator)) return;
+    try {
+      if (on && !wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+      if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch {}
+  }
+
+  // ---------- Lock / unlock ----------
+  function unlock(pass) {
+    activePass = pass;
+    clearTimeout(timer);
+    unlockedAt = Date.now();
+    if (!unlocked) {
+      unlocked = true;
+      setMsg('Welcome home, ' + pass.name);
+      tone(true);
+      speak('Unlocked, Welcome Home.');
+      logEvent('Unlocked by ' + pass.name, 'unlock');
+      holdWake(true);
+    } else {
+      setMsg('Welcome home, ' + pass.name);
+    }
+    timer = setTimeout(lock, prefs.session * 1000);
+    startTick();
+    render();
+  }
+
+  function lock() {
+    clearTimeout(timer);
+    timer = null;
+    if (!unlocked) return;
+    unlocked = false;
+    activePass = null;
+    setMsg('Scan your pass to enter');
+    tone(false);
+    speak('Locked, Scan Pass.');
+    logEvent('Locked', 'lock');
+    holdWake(false);
+    stopTick();
+    render();
+  }
+
+  function startTick() {
+    if (!tickInterval) tickInterval = setInterval(updateRing, 200);
+  }
+  function stopTick() {
+    clearInterval(tickInterval);
+    tickInterval = null;
+  }
+
+  // ---------- NFC ----------
+  function notice(text) {
+    $('notice').textContent = text;
+    $('notice').hidden = !text;
+  }
+
+  async function enableNfc() {
+    if (!('NDEFReader' in window)) {
+      notice('NFC needs Chrome on Android. Open this page in Chrome.');
+      $('enable-btn').disabled = true;
+      return;
+    }
+    try {
+      const reader = new NDEFReader();
+      reader.onreading = (e) => onTag(e.serialNumber);
+      reader.onreadingerror = () => setMsg('Could not read that card. Try again.');
+      await reader.scan();
+      scanning = true;
+      $('enable-btn').hidden = true;
+      notice('');
+      setMsg(passes.length ? 'Scan your pass to enter' : 'Add a pass to get started');
+      render();
+    } catch (err) {
+      notice('NFC could not start (' + err.name + '). Check that NFC is on and Chrome has permission.');
+    }
+  }
+
+  function onTag(serial) {
+    const uid = (serial || '').toUpperCase();
+    if (!uid) return;
+
+    if (registering) {
+      registering = false;
+      if (passByUid(uid)) {
+        setMsg('That card is already added');
+        tone(false);
+        render();
+        return;
+      }
+      openNewPassDialog(uid);
+      render();
+      return;
+    }
+
+    const pass = passByUid(uid);
+    if (pass) {
+      unlock(pass);
+    } else {
+      setMsg('Unrecognized card');
+      tone(false);
+      logEvent('Unrecognized card tapped', 'deny');
+    }
+  }
+
+  function startRegistering() {
+    if (!scanning) return;
+    if (passes.length >= MAX_PASSES) { setMsg('All 4 passes are already added'); return; }
+    registering = true;
+    setMsg('Hold your card to the back of the phone');
+    render();
+  }
+
+  // Leaving the app ends the scan session, so the door locks and says so.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      registering = false;
+      lock();
+    }
+  });
+
+  // ---------- Tabs ----------
+  document.querySelectorAll('.tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const name = btn.dataset.tab;
+      document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+      if (name === 'log') renderLog();
+    });
+  });
+
+  // ---------- Wiring ----------
+  $('enable-btn').onclick = enableNfc;
+  $('add-pass').onclick = startRegistering;
+  $('quick-reg').onclick = startRegistering;
+
+  $('clear-log').onclick = () => { log = []; persistLog(); renderLog(); };
+
+  $('voice-toggle').checked = prefs.voiceOn;
+  $('voice-toggle').onchange = (e) => { prefs.voiceOn = e.target.checked; persistPrefs(); };
+
+  $('sound-toggle').checked = prefs.soundOn;
+  $('sound-toggle').onchange = (e) => { prefs.soundOn = e.target.checked; persistPrefs(); };
+
+  $('voice-select').onchange = (e) => { prefs.voiceName = e.target.value; persistPrefs(); };
+
+  const rateLabel = (r) => r <= 0.8 ? 'Very relaxed' : r <= 0.95 ? 'Relaxed' : 'Natural';
+  $('rate').value = prefs.rate;
+  $('rate-label').textContent = rateLabel(prefs.rate);
+  $('rate').oninput = (e) => {
+    prefs.rate = parseFloat(e.target.value);
+    $('rate-label').textContent = rateLabel(prefs.rate);
+    persistPrefs();
+  };
+
+  $('test-voice').onclick = () => speak('Unlocked, Welcome Home.');
+
+  $('session').value = prefs.session;
+  $('session-label').textContent = prefs.session + ' seconds';
+  $('session').oninput = (e) => {
+    prefs.session = parseInt(e.target.value, 10);
+    $('session-label').textContent = prefs.session + ' seconds';
+    persistPrefs();
+  };
+
+  $('wake-toggle').checked = prefs.wake;
+  $('wake-toggle').onchange = (e) => {
+    prefs.wake = e.target.checked;
+    persistPrefs();
+    holdWake(unlocked && prefs.wake);
+  };
+
+  $('forget-all').onclick = () => {
+    if (!confirm('Remove all passes from this phone?')) return;
+    passes = [];
+    persistPasses();
+    logEvent('All passes removed', 'lock');
+    lock();
+    render();
+  };
+
+  if (!('NDEFReader' in window)) {
+    notice('NFC needs Chrome on Android. Open this page in Chrome.');
+    $('enable-btn').disabled = true;
+  }
+
+  render();
+  renderLog();
+})();
+</script>
+</body>
+</html>
