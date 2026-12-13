@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Zenra Homes</title>
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --panel: #15151a;
+    --ink: #ecedf1;
+    --muted: #7d7f8a;
+    --line: #26272e;
+    --accent: #4c8dff;
+    --danger: #e5484d;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    display: flex;
+    flex-direction: column;
+    padding: max(16px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
+    user-select: none;
+  }
+  button {
+    font: inherit;
+    border: 0;
+    border-radius: 14px;
+    padding: 16px;
+    width: 100%;
+    cursor: pointer;
+    transition: transform .15s ease, opacity .15s ease;
+  }
+  button:active { transform: scale(.98); }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  .btn-primary { background: var(--accent); color: #fff; font-weight: 600; }
+  .btn-quiet { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn-text { background: none; width: auto; padding: 10px 4px; color: var(--muted); font-size: 15px; }
+  .btn-danger { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1px var(--line); }
+
+  header { display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
+  .wordmark { font-family: var(--serif); font-size: 20px; letter-spacing: .02em; }
+
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* Home */
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+  }
+  .orb {
+    width: min(70vw, 260px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--line);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: box-shadow .8s ease, transform .8s cubic-bezier(.2,.9,.3,1.1);
+  }
+  .orb.on {
+    box-shadow: inset 0 0 0 2px var(--accent), 0 0 60px -10px rgba(76,141,255,.35);
+    transform: scale(1.03);
+  }
+  .state {
+    font-family: var(--serif);
+    font-size: 26px;
+    letter-spacing: .22em;
+    color: var(--muted);
+    transition: color .8s ease;
+  }
+  .orb.on .state { color: var(--ink); }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  #msg { color: var(--muted); text-align: center; font-size: 15px; min-height: 1.4em; padding: 0 12px; }
+
+  footer { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+  #pass-info { color: var(--muted); font-size: 13px; text-align: center; }
+  .notice { color: var(--danger); font-size: 13px; text-align: center; }
+
+  /* Settings */
+  .settings-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 24px; }
+  h2 { font-family: var(--serif); font-weight: 400; font-size: 30px; }
+  .row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 16px;
+  }
+  .switch { position: relative; width: 50px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .slider {
+    position: absolute; inset: 0; border-radius: 30px; background: #2a2b33; transition: background .25s ease;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px;
+    border-radius: 50%; background: #fff; transition: transform .25s ease;
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .settings-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+  .fine { color: var(--muted); font-size: 12px; text-align: center; line-height: 1.5; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wordmark">Zenra Homes</div>
+  <button class="btn-text" id="open-settings" aria-label="Open settings">Settings</button>
+</header>
+
+<!-- HOME -->
+<section class="screen active" id="home" aria-live="polite">
+  <div class="stage">
+    <div class="orb" id="orb">
+      <div class="state" id="state">LOCKED</div>
+      <div class="sub" id="sub">Secured</div>
+    </div>
+    <div id="msg">Tap Enable NFC to begin</div>
+  </div>
+
+  <footer>
+    <div class="notice" id="notice" hidden></div>
+    <button class="btn-primary" id="enable-btn">Enable NFC</button>
+    <button class="btn-quiet" id="reg-btn" disabled>Register My Pass</button>
+    <div id="pass-info">No pass registered yet</div>
+  </footer>
+</section>
+
+<!-- SETTINGS -->
+<section class="screen" id="settings">
+  <div class="settings-head">
+    <h2>Settings</h2>
+    <button class="btn-text" id="close-settings">Done</button>
+  </div>
+
+  <label class="row">
+    <span>Voice announcements</span>
+    <span class="switch"><input type="checkbox" id="voice-toggle"><span class="slider"></span></span>
+  </label>
+  <label class="row">
+    <span>Sound effects</span>
+    <span class="switch"><input type="checkbox" id="sound-toggle"><span class="slider"></span></span>
+  </label>
+
+  <div class="settings-foot">
+    <button class="btn-danger" id="forget-btn">Forget registered pass</button>
+    <p class="fine">Works offline. No account. Nothing leaves this phone.</p>
+  </div>
+</section>
+
+<script>
+(() => {
+  // How long the door stays UNLOCKED after the most recent scan.
+  // Web NFC cannot report when a card leaves, so this is a timed session.
+  const SESSION_MS = 10000;
+
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+    set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+  };
+
+  let registered = store.get('zenra.uid', null);
+  let voiceOn = store.get('zenra.voice', 'on') !== 'off';
+  let soundOn = store.get('zenra.sound', 'on') !== 'off';
+  let unlocked = false;
+  let registering = false;
+  let scanning = false;
+  let timer = null;
+  let audioCtx = null;
+
+  // ---------- Feedback ----------
+  function speak(text) {
+    if (!voiceOn || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();                       // announce immediately, no backlog
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    speechSynthesis.speak(u);
+  }
+
+  function beep(ok) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = ok ? 880 : 220;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.22);
+    } catch {}
+  }
+
+  // ---------- State ----------
+  function setMsg(text) { $('msg').textContent = text; }
+
+  function render() {
+    $('orb').classList.toggle('on', unlocked);
+    $('state').textContent = unlocked ? 'UNLOCKED' : 'LOCKED';
+    $('sub').textContent = unlocked ? 'Access granted' : 'Secured';
+    $('pass-info').textContent = registered ? 'Pass registered' : 'No pass registered yet';
+    $('reg-btn').textContent = registering ? 'Cancel' : (registered ? 'Re-register My Pass' : 'Register My Pass');
+    $('reg-btn').className = registering ? 'btn-quiet' : 'btn-primary';
+    $('reg-btn').disabled = !scanning;
+  }
+
+  function unlock() {
+    if (!unlocked) {
+      unlocked = true;
+      setMsg('Welcome home');
+      beep(true);
+      speak('Unlocked, Welcome Home.');
+    }
+    render();
+    resetTimer();
+  }
+
+  function lock() {
+    clearTimeout(timer);
+    timer = null;
+    if (!unlocked) return;
+    unlocked = false;
+    setMsg('Scan your pass to enter');
+    beep(false);
+    speak('Locked, Scan Pass.');
+    render();
+  }
+
+  function resetTimer() {
+    clearTimeout(timer);
+    timer = setTimeout(lock, SESSION_MS);
+  }
+
+  // ---------- NFC ----------
+  async function enableNfc() {
+    if (!('NDEFReader' in window)) {
+      $('notice').textContent = 'NFC needs Chrome on Android. Open this page in Chrome.';
+      $('notice').hidden = false;
+      $('enable-btn').disabled = true;
+      return;
+    }
+    try {
+      // Called from a tap, so the browser allows the NFC permission prompt and audio.
+      const reader = new NDEFReader();
+      reader.onreading = (event) => onTag(event.serialNumber);
+      reader.onreadingerror = () => setMsg('Could not read that tag. Try again.');
+      await reader.scan();
+      scanning = true;
+      $('enable-btn').hidden = true;
+      $('notice').hidden = true;
+      setMsg('Scan your pass to enter');
+      render();
+    } catch (err) {
+      $('notice').textContent = 'NFC could not start (' + err.name + '). Check that NFC is on and that Chrome has permission.';
+      $('notice').hidden = false;
+    }
+  }
+
+  function onTag(serial) {
+    const uid = (serial || '').toUpperCase();
+    if (!uid) return;
+
+    if (registering) {
+      registered = uid;
+      store.set('zenra.uid', uid);
+      registering = false;
+      setMsg('Pass registered');
+      beep(true);
+      render();
+      return;
+    }
+    if (!registered) {
+      setMsg('No pass registered yet. Tap Register My Pass.');
+      beep(false);
+      return;
+    }
+    if (uid === registered) {
+      unlock();
+    } else {
+      setMsg('Unrecognized pass');
+      beep(false);
+    }
+  }
+
+  // ---------- Session end ----------
+  // Leaving the app ends the scan session, so the door locks and says so.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      registering = false;
+      lock();
+      render();
+    }
+  });
+
+  // ---------- Screens ----------
+  function show(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === name));
+  }
+
+  // ---------- Wiring ----------
+  $('enable-btn').addEventListener('click', enableNfc);
+
+  $('reg-btn').addEventListener('click', () => {
+    if (!scanning) return;
+    registering = !registering;
+    setMsg(registering ? 'Hold your pass to the back of the phone' : 'Scan your pass to enter');
+    render();
+  });
+
+  $('open-settings').addEventListener('click', () => show('settings'));
+  $('close-settings').addEventListener('click', () => show('home'));
+
+  $('voice-toggle').checked = voiceOn;
+  $('voice-toggle').addEventListener('change', (e) => {
+    voiceOn = e.target.checked;
+    store.set('zenra.voice', voiceOn ? 'on' : 'off');
+  });
+
+  $('sound-toggle').checked = soundOn;
+  $('sound-toggle').addEventListener('change', (e) => {
+    soundOn = e.target.checked;
+    store.set('zenra.sound', soundOn ? 'on' : 'off');
+  });
+
+  $('forget-btn').addEventListener('click', () => {
+    registered = null;
+    store.set('zenra.uid', null);
+    registering = false;
+    lock();
+    render();
+    setMsg('Pass forgotten');
+  });
+
+  if (!('NDEFReader' in window)) {
+    $('notice').textContent = 'NFC needs Chrome on Android. Open this page in Chrome.';
+    $('notice').hidden = false;
+    $('enable-btn').disabled = true;
+  }
+  render();
+})();
+</script>
+</body>
+</html>
